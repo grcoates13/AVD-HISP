@@ -1,0 +1,118 @@
+trigger:
+  branches:
+    include:
+      - main # Replace with your branch name
+
+variables:
+  - group: New_Provider_build_Variables # Replace with the name of your variable group
+
+stages:
+  - stage: Terraform
+    jobs:
+      - job: terraform_deploy
+        displayName: "Deploy Terraform code to Azure"
+        pool:
+          vmImage: "ubuntu-latest"
+
+        steps:
+          # Step 1: Install Terraform on the build agent
+          - task: Bash@3
+            inputs:
+              targetType: "inline"
+              script: |
+                curl -o terraform.zip https://releases.hashicorp.com/terraform/$(TERRAFORM_VERSION)/terraform_$(TERRAFORM_VERSION)_linux_amd64.zip
+                unzip terraform.zip
+                sudo mv terraform /usr/local/bin/
+                terraform -version
+            displayName: "Install Terraform"
+
+          # Step 2: Terraform Init with Service Principal
+          - task: Bash@3
+            inputs:
+              targetType: "inline"
+              script: |
+                # Set environment variables for Service Principal authentication
+                export ARM_CLIENT_ID=$(ARM_CLIENT_ID)
+                export ARM_CLIENT_SECRET=$(ARM_CLIENT_SECRET)
+                export ARM_SUBSCRIPTION_ID=$(ARM_SUBSCRIPTION_ID)
+                export ARM_TENANT_ID=$(ARM_TENANT_ID)
+
+                # Verify that the variables are set
+                echo "ARM_CLIENT_ID is set to $ARM_CLIENT_ID"
+                echo "ARM_SUBSCRIPTION_ID is set to $ARM_SUBSCRIPTION_ID"
+
+                # Run Terraform init
+                terraform init
+            displayName: "Set Environment Variables and Initialize Terraform"
+
+          # Step 3: Create or select Terraform workspace
+          - task: Bash@3
+            inputs:
+              targetType: "inline"
+              script: |
+                terraform workspace select $(TF_WORKSPACE) || terraform workspace new $(TF_WORKSPACE)
+            displayName: "Create or Select Terraform Workspace"
+
+          # Step 4: Plan Terraform deployment with logging
+          - task: Bash@3
+            inputs:
+              targetType: "inline"
+              script: |
+                # Set environment variables for Service Principal authentication
+                export ARM_CLIENT_ID=$(ARM_CLIENT_ID)
+                export ARM_CLIENT_SECRET=$(ARM_CLIENT_SECRET)
+                export ARM_SUBSCRIPTION_ID=$(ARM_SUBSCRIPTION_ID)
+                export ARM_TENANT_ID=$(ARM_TENANT_ID)
+
+                echo "Starting Terraform Plan..."
+                terraform plan -var-file=$(TF_VAR_FILE) -out=tfplan 2>&1 | tee $(TF_LOG_PATH)
+                if [ $? -ne 0 ]; then
+                  echo "Terraform Plan failed. See log file for details."
+                  cat $(TF_LOG_PATH)
+                  exit 1
+                fi
+            displayName: "Terraform Plan with Logging"
+
+          # Step 5: Apply Terraform deployment with logging
+          - task: Bash@3
+            inputs:
+              targetType: "inline"
+              script: |
+                # Set environment variables for Service Principal authentication
+                export ARM_CLIENT_ID=$(ARM_CLIENT_ID)
+                export ARM_CLIENT_SECRET=$(ARM_CLIENT_SECRET)
+                export ARM_SUBSCRIPTION_ID=$(ARM_SUBSCRIPTION_ID)
+                export ARM_TENANT_ID=$(ARM_TENANT_ID)
+
+                echo "Starting Terraform Apply..."
+                terraform apply -input=false tfplan 2>&1 | tee -a $(TF_LOG_PATH)
+                if [ $? -ne 0 ]; then
+                  echo "Terraform Apply failed. See log file for details."
+                  cat $(TF_LOG_PATH)
+                  exit 1
+                fi
+            displayName: "Terraform Apply with Logging"
+
+          # Step 6: Cleanup log file for Terraform
+          - task: Bash@3
+            inputs:
+              targetType: "inline"
+              script: |
+                sed -r "s/\x1B\[[0-9;]*[mGKH]//g" $(TF_LOG_PATH) > $(CLEAN_TF_LOG_PATH)
+            displayName: "Clean Terraform Log"
+
+          # Step 7: Publish Terraform log files as artifacts
+          - task: PublishPipelineArtifact@1
+            inputs:
+              targetPath: $(CLEAN_TF_LOG_PATH)
+              artifactName: terraform_logs
+              publishLocation: pipeline
+            displayName: "Publish Terraform Logs"
+
+          # Step 8: Publish Terraform plan and state files as artifacts
+          - task: PublishPipelineArtifact@1
+            inputs:
+              targetPath: $(Pipeline.Workspace)
+              artifactName: terraform_artifacts
+              publishLocation: pipeline
+            displayName: "Publish Terraform Artifacts"

@@ -1,0 +1,5 @@
+# Create a packaged app for Defender for endpoint
+IntuneWinAppUtil.exe -c "C:\IntuneApps\ATPOnboarding" -s "Create-DefenderScheduledTask.ps1" -o "C:\IntuneApps\ATPOnboarding"
+
+# Test the package by executing it
+# powershell.exe -ExecutionPolicy Bypass -File Create-DefenderScheduledTask.ps1

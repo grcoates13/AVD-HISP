@@ -1,0 +1,6 @@
+avdLocation                        = "uksouth"
+prefix                             = "hisp"
+fw_policy                          = "az-uks-vhub-fw-pol"
+hub_connectivity_rg                = "az-uks-plt-vwan-rg"
+hub_subscription_id                = "655c568d-3abd-4502-9cbd-5efc9aab90fa"
+avd_hostpool_network_address_space = "10.11.24.0/23"

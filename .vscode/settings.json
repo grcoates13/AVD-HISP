@@ -1,0 +1,6 @@
+{
+    "editor.defaultFormatter": "hashicorp.hcl",
+    "[terraform-vars]": {
+        "editor.defaultFormatter": "hashicorp.terraform"
+    }
+}

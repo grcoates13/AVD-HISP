@@ -1,0 +1,5 @@
+# Create a packaged app for FSLogixCreds
+IntuneWinAppUtil.exe -c C:\Intune\FSLogixCreds -s Create-ScheduledTask.ps1 -o C:\Intune\FSLogixCreds
+
+# Test the package by executing it
+# powershell.exe -ExecutionPolicy Bypass -File Create-ScheduledTask.ps1
